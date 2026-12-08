@@ -7,6 +7,9 @@ import Foundation
 @_silgen_name("CGSConfigureDisplayEnabled")
 func CGSConfigureDisplayEnabled(_ config: CGDisplayConfigRef, _ display: CGDirectDisplayID, _ enabled: Bool) -> CGError
 
+@_silgen_name("CGSCopyDisplayInfoDictionary")
+func CGSCopyDisplayInfoDictionary(_ display: CGDirectDisplayID) -> Unmanaged<CFDictionary>?
+
 let cache = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".idoff-builtin-id")
 
 func displays(_ online: Bool) -> [CGDirectDisplayID] {
@@ -25,13 +28,17 @@ func builtinID() -> CGDirectDisplayID? {
     return (try? String(contentsOf: cache, encoding: .utf8)).flatMap { UInt32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
 }
 
-// When the last real display goes away, macOS conjures a placeholder display (no vendor, no
-// physical size). It must not count as an external monitor, or the built-in never comes back.
+// A virtual display can report a valid vendor and physical size. Require macOS to identify the
+// display as physical before turning off the built-in screen.
 func isRealExternal(_ id: CGDirectDisplayID) -> Bool {
     let vendor = CGDisplayVendorNumber(id)
-    return CGDisplayIsBuiltin(id) == 0 && CGDisplayIsOnline(id) != 0
-        && vendor != 0 && vendor != 0xFFFFFFFF && vendor != 0x756E6B6E // "unkn"
-        && CGDisplayScreenSize(id).width > 0
+    guard CGDisplayIsBuiltin(id) == 0, CGDisplayIsOnline(id) != 0,
+          vendor != 0, vendor != 0xFFFFFFFF, vendor != 0x756E6B6E, // "unkn"
+          CGDisplayScreenSize(id).width > 0,
+          let info = CGSCopyDisplayInfoDictionary(id)?.takeRetainedValue() as NSDictionary? else {
+        return false
+    }
+    return (info["kCGDisplayIsVirtualDevice"] as? Bool) == false
 }
 
 func externalActive() -> Bool { displays(true).contains(where: isRealExternal) }

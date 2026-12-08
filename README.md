@@ -46,7 +46,7 @@ Uninstall with `make uninstall`.
 
 - Uses the private CoreGraphics call `CGSConfigureDisplayEnabled`, the same mechanism behind DisableMonitor and BetterDisplay. Because it's private, a future macOS update could break it.
 - Changes are session-scoped: logging out or rebooting always brings the built-in display back.
-- When the last real monitor is unplugged, macOS creates a placeholder display. `watch` ignores any display without a vendor ID and physical size, so the built-in comes back.
+- macOS can provide a virtual display when the last physical monitor disconnects. `watch` checks macOS’s virtual-display flag as well as the vendor ID and screen size. If it cannot confirm a physical external monitor is present, it enables the built-in display.
 - `watch` reacts to display-change events and also checks every 2 seconds as a fallback. It uses effectively 0% CPU and logs only when the display setup changes, to `/tmp/idoff.log`.
 
 Tested on macOS 27 (Apple Silicon, M4 Pro).
